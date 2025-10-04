@@ -1,0 +1,56 @@
+---
+title: "Beetle Experiment EDA"
+author: "Kelvin Njuki"
+date: "9/22/2020"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(tidyverse)
+library(readxl)
+# beetle <- read_excel("E:/Class Work/Fall 2020/STA 660/Day03 - 08-24-2020 - Client 2 (Yoshi)/Yoshi (Beetle Experiment)/qPCR data for class.xlsx", sheet = "EDA")
+
+beetle <- read_excel("E:/Class Work/Fall 2020/STA 660/Day03 - 08-24-2020 - Client 2 (Yoshi)/Yoshi (Beetle Experiment)/qPCR data for class.xlsx", sheet = "EDA")
+
+
+#  par(mfrow = c(2, 2))
+#  ggplot () +
+#   geom_boxplot(aes(x=Ct), width=.1,color="black", fill="white",data=beetle) +
+#   labs(x="Ct Values",title="Boxplot of Ct values by technical replications") +
+#   facet_grid(techreps~.) + theme_bw() +
+#   theme(panel.grid.minor = element_blank(),panel.grid.major = element_blank(),
+#         plot.title = element_text(hjust = 0.5)) 
+# 
+# ggplot () +
+#   geom_boxplot(aes(x=Ct), width=.1,color="black", fill="white",data=beetle) +
+#   labs(x="Ct Values",title="Boxplot of Ct values by biological replications") +
+#   facet_grid(bioreps~.,labeller = labeller("Biological Replications")) + theme_bw() +
+#   theme(panel.grid.minor = element_blank(),panel.grid.major = element_blank(),
+#         plot.title = element_text(hjust = 0.5))
+# par(mfrow = c(2, 2))
+```
+```{r}
+beetle <- read_excel("E:/Class Work/Fall 2020/STA 660/Day03 - 08-24-2020 - Client 2 (Yoshi)/Yoshi (Beetle Experiment)/qPCR data for class.xlsx", sheet = "EDA")
+
+ggplot()+
+  geom_point(aes(x=as.factor(bioreps), y=Ct), data=beetle)+
+  theme_classic() +
+  labs(x="Biological Replications", y="Ct Values",
+       title="Scatterplot of Ct values by bio and tech reps") +
+    theme(plot.title = element_text(hjust = 0.5)) +
+  facet_grid(as.factor(techreps)~.)
+
+
+ggplot()+
+  geom_jitter(aes(x=as.factor(techreps), y=Ct),alpha=.2, data=beetle)+
+  theme_classic() +
+  labs(x="Biological Replications", y="Ct Values",
+       title="Scatterplot of Ct values by bio and tech reps") +
+    theme(plot.title = element_text(hjust = 0.5)) 
+```
+
+

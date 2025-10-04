@@ -1,0 +1,161 @@
+---
+title: "Q2-Simulation"
+author: "Wen"
+date: "9/22/2020"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+# EDA
+obs <- c(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18)
+rerq <-	c(1.53,1.15,1.12,1.57,1.11,1.04,1.73,1.17,1.16,0.86,1.06,1.06,0.92,1.04,1.1,0.91,1.07,1.02)
+trt <-c("UBX400","UBX400","UBX400","UBX400","UBX400","UBX400","UBX400","UBX400","UBX400",
+        "RED400","RED400","RED400","RED400","RED400","RED400","RED400","RED400","RED400")
+bio <-	c(1,1,1,2,2,2,3,3,3,1,1,1,2,2,2,3,3,3)
+tech <-	c(1,2,3,1,2,3,1,2,3,1,2,3,1,2,3,1,2,3)
+
+EDA <- data.frame(obs,rerq,trt,bio,tech)
+```
+
+```{r}
+# general
+library(ggplot2)
+  ggplot(EDA)+
+      geom_point(aes(x=rerq,y=obs),color=bio,alpha=0.5,size=5)+
+      labs(y="Observations",x="relative RQ",
+           caption = "different colors for different bio reps")+
+      ggtitle("Exploratory Data Analysis",
+              subtitle = "Visualization of relative RQ in different Biological and Technical Reps")+
+      facet_grid(trt~.)
+  
+  ggsave("EDA_overall.png",width=8.32,height=5,dpi=800, units="in")
+``` 
+
+
+```{r}
+# by Tech
+library(ggplot2)
+  ggplot(EDA)+
+      geom_point(aes(x=rerq,y=tech),color=bio,alpha=0.5,size=5)+
+      labs(y="Technical Reps",x="relative RQ",
+           caption = "different colors for different bio reps")+
+      ggtitle("Exploratory Data Analysis",
+              subtitle = "Visualization of relative RQ in different Biological and Technical Reps")+
+      scale_y_continuous(breaks = seq(1, 3, by=1))+
+      theme(panel.grid.minor = element_blank())+
+      facet_grid(.~trt)
+  
+  ggsave("EDA_tech.png",width=8.32,height=5,dpi=800, units="in")
+``` 
+  
+```{r}
+# by Bio
+  library(ggplot2)
+  ggplot(EDA)+
+      geom_point(aes(x=rerq,y=bio),color=tech,alpha=0.5,size=5)+
+      labs(y="Biological Reps",x="relative RQ",
+           caption = "different colors for different Tech reps")+
+      ggtitle("Exploratory Data Analysis",
+              subtitle = "Visualization of relative RQ in different Biological and Technical Reps")+
+      scale_y_continuous(breaks = seq(1, 3, by=1))+
+      theme(panel.grid.minor = element_blank())+
+      facet_grid(.~trt)
+  
+  ggsave("EDA_bio.png",width=8.32,height=5,dpi=800, units="in")
+```
+
+
+
+```{r}
+# Arbitrary Data
+# number of observations
+n <- 100
+
+# create empty matrices for simulated data
+obs <- (1:n)
+sim_ln1 <- rep(NA, n)
+sim_ln2 <- rep(NA, n)
+sim_ln3 <- rep(NA, n)
+sim_ln4 <- rep(NA, n)
+
+# simulation [taking 3 RQ's, take log and compute mean and sd]
+set.seed(54321)
+for (i in 1:n)
+    {sim_ln1[i] <- rlnorm(1, meanlog = 1, sdlog = sqrt(4))
+     sim_ln2[i] <- rlnorm(1, meanlog = 2, sdlog = sqrt(3))
+     sim_ln3[i] <- rlnorm(1, meanlog = 3, sdlog = sqrt(2))
+     sim_ln4[i] <- rlnorm(1, meanlog = 4, sdlog = sqrt(1))
+}
+
+df <- data.frame(obs,sim_ln1,sim_ln2,sim_ln3,sim_ln4)
+df$AM <- 0.25*(df$sim_ln1+df$sim_ln2+df$sim_ln3+df$sim_ln4)
+df$GM <- (df$sim_ln1*df$sim_ln2*df$sim_ln3*df$sim_ln4)^0.25
+
+library(ggplot2)
+
+  ggplot(df)+
+    
+    geom_point(aes(x=obs,y=sim_ln1),color="#8d99ae",alpha=0.5,size=1)+
+    geom_point(aes(x=obs,y=sim_ln2),color="#8d99ae",alpha=0.5,size=1)+
+    geom_point(aes(x=obs,y=sim_ln3),color="#8d99ae",alpha=0.5,size=1)+
+    geom_point(aes(x=obs,y=sim_ln4),color="#8d99ae",alpha=0.5,size=1)+
+    
+    geom_point(aes(x=obs, y=AM),color="red",alpha=0.5,size=5)+
+    geom_point(aes(x=obs, y=GM),color="yellow",alpha=0.5,size=3)+
+    labs(x="Observations",y="Means",caption = "red for arithmetic mean & yellow for geometric mean (dot size irrelevant to value)")+
+    ggtitle("Comparison of Arithmetic Mean and Geometric Mean",
+              subtitle = "observations arbitrarily simulated")
+  
+  ggsave("ArithGeo_arbitrary.png",width=8.32,height=5,dpi=800, units="in")
+```
+```{r}
+# Experimental Data
+# number of observations
+n <- 100
+
+# create empty matrices for simulated data
+obs <- (1:n)
+sim_ln1 <- rep(NA, n)
+sim_ln2 <- rep(NA, n)
+sim_ln3 <- rep(NA, n)
+sim_ln4 <- rep(NA, n)
+
+# simulation [taking 3 RQ's, take log and compute mean and sd]
+set.seed(54321)
+for (i in 1:n)
+    {sim_ln1[i] <- rlnorm(1, meanlog = 0.046515543, sdlog = sqrt(0.0001433180159531))
+     sim_ln2[i] <- rlnorm(1, meanlog = 0.022508956, sdlog = sqrt(7.4314129011163E-5))
+     sim_ln3[i] <- rlnorm(1, meanlog = -0.000014477, sdlog = sqrt(1.8862583592657E-5))
+     sim_ln4[i] <- rlnorm(1, meanlog = -0.00010224, sdlog = sqrt(0.00013379644699571))
+}
+
+df <- data.frame(obs,sim_ln1,sim_ln2,sim_ln3,sim_ln4)
+df$AM <- 0.25*(df$sim_ln1+df$sim_ln2+df$sim_ln3+df$sim_ln4)
+df$GM <- (df$sim_ln1*df$sim_ln2*df$sim_ln3*df$sim_ln4)^0.25
+
+library(ggplot2)
+
+  ggplot(df)+
+    
+    geom_point(aes(x=obs,y=sim_ln1),color="#8d99ae",alpha=0.5,size=1)+
+    geom_point(aes(x=obs,y=sim_ln2),color="#8d99ae",alpha=0.5,size=1)+
+    geom_point(aes(x=obs,y=sim_ln3),color="#8d99ae",alpha=0.5,size=1)+
+    geom_point(aes(x=obs,y=sim_ln4),color="#8d99ae",alpha=0.5,size=1)+
+    
+    geom_point(aes(x=obs, y=AM),color="red",alpha=0.5,size=5)+
+    geom_point(aes(x=obs, y=GM),color="yellow",alpha=0.5,size=3)+
+    labs(x="Observations",y="Means",caption = "red for arithmetic mean & yellow for geometric mean (dot size irrelevant to value)")+
+    ggtitle("Comparison of Arithmetic Mean and Geometric Mean",
+              subtitle = "observations simulated based on experimental data")
+  
+  ggsave("ArithGeo_data.png",width=8.32,height=5,dpi=800, units="in")
+```
+
+
+
+
+

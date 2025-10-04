@@ -1,0 +1,581 @@
+---
+title: "Simulation"
+author: "Wen & Kelvin"
+date: "9/29/2020"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+```{r}
+#=========================================================================================================#
+#Loading the necessary packages
+library(tidyverse)
+library(readxl)
+library("psych")
+#=========================================================================================================#
+
+#=========================================================================================================#
+#Reading in data (Data used: UBX Concentration)
+beetle <- read_excel("E:/Class Work/Fall 2020/STA 660/Client 2 - Yoshi Tomoyasu/Simulation/qPCR data for class.xlsx", sheet = "Sheet1")
+
+#Data preparation
+beetle1 <- beetle %>%
+  select(techrep1,techrep2,techrep3) #selecting variables of interest
+beetle1 <- beetle1 %>%
+  mutate(techmeans=apply(beetle1,MARGIN = 1,mean)) %>% #computing mean values
+  mutate(techsds=apply(beetle1,MARGIN = 1,sd)) %>% #computing sd values
+  select(techmeans,techsds)
+
+beetle2 <- as.data.frame(cbind(beetle,beetle1)) 
+beetle2 <- beetle2 %>%
+  #mutate(techmeans=c((beetle2[1:3,7]+1.2),(beetle2[4:9,7]-1.2),beetle2[10:45,7])) %>%
+  mutate(techmeans=c((beetle2[1:9,7]=beetle2[37:45,7])+0.8,beetle2[10:45,7])) %>%
+  mutate(techsds=c((beetle2[1:9,8]=beetle2[37:45,8])+0.8,beetle2[10:45,8]))
+#=========================================================================================================#
+
+#=========================================================================================================#
+#****************************PHASE ONE: SIMULATION OF TECH AVERAGED CT VALUES*****************************#
+#=========================================================================================================#
+#Creating empty containers to store p-values resuts
+p.value.geo <- NULL
+p.value.arith <- NULL
+p.value.anova <- NULL
+p.value.random1 <- NULL
+p.value.random2 <- NULL
+
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+for (j in 1:1000){
+n=100 #sample size
+#creating empty containers to store the simulated data
+sim_results <- NULL
+sim_all <- NULL
+for (i in 1:45) {
+    sim_all <- rnorm(n,mean=beetle2[i,7],sd=beetle2[i,8])
+    sim_results <- c(sim_results,sim_all)
+}
+
+#Creating a dataframe for the simulated data of the 4 experiments and the control
+sim_data <- as.data.frame(matrix(sim_results,nrow = 900,ncol = 5,byrow = FALSE)) 
+colnames(sim_data)=c("Exp1","Exp2","Exp3","Exp4","Control")
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+
+#=========================================================================================================#
+#******************NORMALIZING THE SIMULATED VALUES USING DELTA-DELTA CT METHOD***************************#
+#=========================================================================================================#
+#Computing mean of the control groups
+Cntrl_mean1 <- mean(sim_data[1:300,5])
+Cntrl_mean2 <- mean(sim_data[301:600,5])
+Cntrl_mean3 <- mean(sim_data[601:900,5])
+
+#Computing dCt values for the four experiments (dCt = Control mean - Exp Ct value)
+sim_data_mod <- sim_data %>%
+  mutate(dCtExp1=c((Cntrl_mean1-sim_data[1:300,1]),(Cntrl_mean2-sim_data[301:600,1]),(Cntrl_mean3-sim_data[601:900,1]))) %>%
+  mutate(dCtExp2=c((Cntrl_mean1-sim_data[1:300,2]),(Cntrl_mean2-sim_data[301:600,2]),(Cntrl_mean3-sim_data[601:900,2]))) %>%
+  mutate(dCtExp3=c((Cntrl_mean1-sim_data[1:300,3]),(Cntrl_mean2-sim_data[301:600,3]),(Cntrl_mean3-sim_data[601:900,3]))) %>%
+  mutate(dCtExp4=c((Cntrl_mean1-sim_data[1:300,4]),(Cntrl_mean2-sim_data[301:600,4]),(Cntrl_mean3-sim_data[601:900,4]))) %>%
+#Computing dCt values for the control group
+  mutate(dCtCntrl=c((Cntrl_mean1-sim_data[1:300,5]),(Cntrl_mean2-sim_data[301:600,5]),(Cntrl_mean3-sim_data[601:900,5]))) %>%
+#Appending manually calculated PE values into the data
+  mutate(PE=c(rep(1.91,n*3),rep(1.87,n*3),rep(1.88,n*3))) %>%
+#Calculating RQ values for each experiment
+  mutate(RQ1=PE^dCtExp1) %>%
+  mutate(RQ2=PE^dCtExp2) %>%
+  mutate(RQ3=PE^dCtExp3) %>%
+  mutate(RQ4=PE^dCtExp4) %>%
+  mutate(CntrlRQ=PE^dCtCntrl)
+
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+#Calculating the *****GEOMETRIC MEANS***** of the reference genes
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+#Geometric means for reference genes in experiment 1
+GEO_REF_RQ11=geometric.mean(sim_data_mod[301:700,12])
+GEO_REF_RQ12=geometric.mean(sim_data_mod[401:800,12])
+GEO_REF_RQ13=geometric.mean(sim_data_mod[501:900,12])
+
+#Geometric means for reference genes in experiment 2
+GEO_REF_RQ21=geometric.mean(sim_data_mod[301:700,13])
+GEO_REF_RQ22=geometric.mean(sim_data_mod[401:800,13])
+GEO_REF_RQ23=geometric.mean(sim_data_mod[501:900,13])
+
+#Geometric means for reference genes in experiment 3
+GEO_REF_RQ31=geometric.mean(sim_data_mod[301:700,14])
+GEO_REF_RQ32=geometric.mean(sim_data_mod[401:800,14])
+GEO_REF_RQ33=geometric.mean(sim_data_mod[501:900,14])
+
+#Geometric means for reference genes in experiment 4
+GEO_REF_RQ41=geometric.mean(sim_data_mod[301:700,15])
+GEO_REF_RQ42=geometric.mean(sim_data_mod[401:800,15])
+GEO_REF_RQ43=geometric.mean(sim_data_mod[501:900,15])
+
+#Geometric means for reference genes in the control
+GEO_REF_RQCntrl1=geometric.mean(sim_data_mod[301:700,16])
+GEO_REF_RQCntrl2=geometric.mean(sim_data_mod[401:800,16])
+GEO_REF_RQCntrl3=geometric.mean(sim_data_mod[501:900,16])
+
+#Calculating the RELATIVE EXPRESSION
+#REs for experiment 1 (UBX400.1000ng)
+UBX400.1000ng1=c(sim_data_mod[1:100,12]/GEO_REF_RQ11,sim_data_mod[101:200,12]/GEO_REF_RQ12,sim_data_mod[201:300,12]/GEO_REF_RQ13)
+
+#REs for experiment 2 (UBX400.100ng)
+UBX400.100ng1=c(sim_data_mod[1:100,13]/GEO_REF_RQ21,sim_data_mod[101:200,13]/GEO_REF_RQ22,sim_data_mod[201:300,13]/GEO_REF_RQ23)
+
+#REs for experiment 3 (UBX400.10ng)
+UBX400.10ng1=c(sim_data_mod[1:100,14]/GEO_REF_RQ31,sim_data_mod[101:200,14]/GEO_REF_RQ32,sim_data_mod[201:300,14]/GEO_REF_RQ33)
+
+#REs for experiment 4 (UBX400.1ng)
+UBX400.1ng1=c(sim_data_mod[1:100,15]/GEO_REF_RQ41,sim_data_mod[101:200,15]/GEO_REF_RQ42,sim_data_mod[201:300,15]/GEO_REF_RQ43)
+
+#REs for experiment the control (EYFP400.100ng)
+EYFP400.100ng1=c(sim_data_mod[1:100,16]/GEO_REF_RQCntrl1,sim_data_mod[101:200,16]/GEO_REF_RQCntrl2,sim_data_mod[201:300,16]/GEO_REF_RQCntrl3)
+
+#Generating biological replications
+bioreps <- as.factor(c(rep(1,100),rep(2,100),rep(3,100)))
+
+#Combining Relative Expression values from the four experiments and the control
+sim_data_geo <- cbind.data.frame(UBX400.1000ng1,UBX400.100ng1,UBX400.10ng1,UBX400.1ng1,EYFP400.100ng1,bioreps)
+#Creating a csv file for the above data
+write.csv(sim_data_geo,row.names = FALSE,"simulation_with_geo.csv")
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+
+
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+#Calculating the ARITHMETIC MEANS of the reference genes
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+#Arithmetic means for reference genes in experiment 1
+ARTH_REF_RQ11=mean(sim_data_mod[301:700,12])
+ARTH_REF_RQ12=mean(sim_data_mod[401:800,12])
+ARTH_REF_RQ13=mean(sim_data_mod[501:900,12])
+
+#Arithmetic means for reference genes in experiment 2
+ARTH_REF_RQ21=mean(sim_data_mod[301:700,13])
+ARTH_REF_RQ22=mean(sim_data_mod[401:800,13])
+ARTH_REF_RQ23=mean(sim_data_mod[501:900,13])
+
+#Arithmetic means for reference genes in experiment 3
+ARTH_REF_RQ31=mean(sim_data_mod[301:700,14])
+ARTH_REF_RQ32=mean(sim_data_mod[401:800,14])
+ARTH_REF_RQ33=mean(sim_data_mod[501:900,14])
+
+#Arithmetic means for reference genes in experiment 4
+ARTH_REF_RQ41=mean(sim_data_mod[301:700,15])
+ARTH_REF_RQ42=mean(sim_data_mod[401:800,15])
+ARTH_REF_RQ43=mean(sim_data_mod[501:900,15])
+
+#Arithmetic means for reference genes in the control
+ARTH_REF_RQCntrl1=mean(sim_data_mod[301:700,16])
+ARTH_REF_RQCntrl2=mean(sim_data_mod[401:800,16])
+ARTH_REF_RQCntrl3=mean(sim_data_mod[501:900,16])
+
+#Calculating the RELATIVE EXPRESSION
+#REs for experiment 1 (UBX400.1000ng)
+UBX400.1000ng2=c(sim_data_mod[1:100,12]/ARTH_REF_RQ11,sim_data_mod[101:200,12]/ARTH_REF_RQ12,sim_data_mod[201:300,12]/ARTH_REF_RQ13)
+
+#REs for experiment 2 (UBX400.100ng)
+UBX400.100ng2=c(sim_data_mod[1:100,13]/ARTH_REF_RQ21,sim_data_mod[101:200,13]/ARTH_REF_RQ22,sim_data_mod[201:300,13]/ARTH_REF_RQ23)
+
+#REs for experiment 3 (UBX400.10ng)
+UBX400.10ng2=c(sim_data_mod[1:100,14]/ARTH_REF_RQ31,sim_data_mod[101:200,14]/ARTH_REF_RQ32,sim_data_mod[201:300,14]/ARTH_REF_RQ33)
+
+#REs for experiment 4 (UBX400.1ng)
+UBX400.1ng2=c(sim_data_mod[1:100,15]/ARTH_REF_RQ41,sim_data_mod[101:200,15]/ARTH_REF_RQ42,sim_data_mod[201:300,15]/ARTH_REF_RQ43)
+
+#REs for experiment the control (EYFP400.100ng)
+EYFP400.100ng2=c(sim_data_mod[1:100,16]/ARTH_REF_RQCntrl1,sim_data_mod[101:200,16]/ARTH_REF_RQCntrl2,sim_data_mod[201:300,16]/ARTH_REF_RQCntrl3)
+
+#Generating biological replications
+bioreps <- as.factor(c(rep(1,100),rep(2,100),rep(3,100)))
+
+#Combining Relative Expression values from the four experiments and the control
+sim_data_arith <- cbind.data.frame(UBX400.1000ng2,UBX400.100ng2,UBX400.10ng2,UBX400.1ng2,EYFP400.100ng2,bioreps)
+#Creating a csv file for the above data
+write.csv(sim_data_arith,row.names = FALSE,"simulation_with_arith.csv")
+#=========================================================================================================#
+
+#=========================================================================================================#
+#******************************************DATA MANIPULATION**********************************************#
+#*****************************CONVERTING DATA FROM WIDE TO TALL FORMAT************************************#
+#=========================================================================================================#
+
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+#For Geometric means
+All.geo.data <- sim_data_geo %>%
+  gather("Treatments","RE.values",UBX400.1000ng1,UBX400.100ng1,UBX400.10ng1,UBX400.1ng1,EYFP400.100ng1) %>%
+  mutate(Treatments=as.factor(Treatments))
+
+#Extracting data for Experiment 1 and the control when Geometric mean was used
+Exp1.geo.data <- sim_data_geo %>%
+  select(UBX400.1000ng1,EYFP400.100ng1,bioreps) %>%
+  gather("Treatments","RE.values",UBX400.1000ng1,EYFP400.100ng1) %>%
+  mutate(Treatments=as.factor(Treatments))
+  write.csv(Exp1.geo.data,row.names = FALSE,"Exp1_geo_data.csv")
+  
+#Extracting data for Experiment 2 and the control when Geometric mean was used
+Exp2.geo.data <- sim_data_geo %>%
+  select(UBX400.100ng1,EYFP400.100ng1,bioreps) %>%
+  gather("Treatments","RE.values",UBX400.100ng1,EYFP400.100ng1) %>%
+  mutate(Treatments=as.factor(Treatments))
+  write.csv(Exp2.geo.data,row.names = FALSE,"Exp2_geo_data.csv")
+  
+#Extracting data for Experiment 3 and the control when Geometric mean was used
+Exp3.geo.data <- sim_data_geo %>%
+  select(UBX400.10ng1,EYFP400.100ng1,bioreps) %>%
+  gather("Treatments","RE.values",UBX400.10ng1,EYFP400.100ng1) %>%
+  mutate(Treatments=as.factor(Treatments))
+  write.csv(Exp3.geo.data,row.names = FALSE,"Exp3_geo_data.csv")
+  
+#Extracting data for Experiment 4 and the control when Geometric mean was used
+Exp4.geo.data <- sim_data_geo %>%
+  select(UBX400.1ng1,EYFP400.100ng1,bioreps) %>%
+  gather("Treatments","RE.values",UBX400.1ng1,EYFP400.100ng1) %>%
+  mutate(Treatments=as.factor(Treatments))
+  write.csv(Exp4.geo.data,row.names = FALSE,"Exp4_geo_data.csv")
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+#For Arithmetic means
+All.arith.data <- sim_data_arith %>%
+  gather("Treatments","RE.values",UBX400.1000ng2,UBX400.100ng2,UBX400.10ng2,UBX400.1ng2,EYFP400.100ng2) %>%
+  mutate(Treatments=as.factor(Treatments))
+
+#Extracting data for Experiment 1 and the control when Arithmetic mean was used
+Exp1.arith.data <- sim_data_arith %>%
+  select(UBX400.1000ng2,EYFP400.100ng2,bioreps) %>%
+  gather("Treatments","RE.values",UBX400.1000ng2,EYFP400.100ng2) %>%
+  mutate(Treatments=as.factor(Treatments))
+  write.csv(Exp1.arith.data,row.names = FALSE,"Exp1_arith_data.csv")
+  
+#Extracting data for Experiment 2 and the control when Arithmetic mean was used
+Exp2.arith.data <- sim_data_arith %>%
+  select(UBX400.100ng2,EYFP400.100ng2,bioreps) %>%
+  gather("Treatments","RE.values",UBX400.100ng2,EYFP400.100ng2) %>%
+  mutate(Treatments=as.factor(Treatments))
+  write.csv(Exp2.arith.data,row.names = FALSE,"Exp2_arith_data.csv")
+  
+#Extracting data for Experiment 3 and the control when Arithmetic mean was used
+Exp3.arith.data <- sim_data_arith %>%
+  select(UBX400.10ng2,EYFP400.100ng2,bioreps) %>%
+  gather("Treatments","RE.values",UBX400.10ng2,EYFP400.100ng2) %>%
+  mutate(Treatments=as.factor(Treatments))
+  write.csv(Exp3.arith.data,row.names = FALSE,"Exp3_arith_data.csv")
+  
+#Extracting data for Experiment 4 and the control when Arithmetic mean was used
+Exp4.arith.data <- sim_data_arith %>%
+  select(UBX400.1ng2,EYFP400.100ng2,bioreps) %>%
+  gather("Treatments","RE.values",UBX400.1ng2,EYFP400.100ng2) %>%
+  mutate(Treatments=as.factor(Treatments))
+  write.csv(Exp4.arith.data,row.names = FALSE,"Exp4_arith_data.csv")
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+#=========================================================================================================#
+  
+  
+#=========================================================================================================#
+#*********************************************POWER ANALYSIS**********************************************#
+#=========================================================================================================#
+#This analysis was performed using data from experiment 1 and the control
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+
+#One-Way ANOVA from data obtained using GEOMETRIC MEANS
+model1 <- aov(RE.values ~ Treatments, data=Exp1.geo.data)
+model1.sum <- summary(model1)
+p.value.geo[j] <- model1.sum[[1]][["Pr(>F)"]][[1]]
+# p.value2[j] <- model1.sum[[1]][["Pr(>F)"]][[2]]
+# p.value1[j] <- model1.sum[[4]][1]
+# p.value2[j] <- model1.sum[[4]][2]
+p.value.geo
+#p.value2
+
+#++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++#
+#One-Way ANOVA from data obtained using ARITHMETIC MEANS
+model2 <- aov(RE.values ~ Treatments, data=Exp1.arith.data)
+model2.sum <- summary(model2)
+p.value.arith[j] <- model2.sum[[1]][["Pr(>F)"]][[1]]
+# p.value4[j] <- model2.sum[[1]][["Pr(>F)"]][[2]]
+# p.value3[j] <- model2.sum[[4]][1]
+# p.value4[j] <- model2.sum[[4]][2]
+p.value.arith
+#p.value4
+
+
+#One-Way ANOVA
+model3 <- aov(RE.values ~ Treatments, data=Exp1.arith.data)
+model3.sum <- summary(model3)
+p.value.anova[j] <- model3.sum[[1]][["Pr(>F)"]][[1]]
+# p.value4[j] <- model2.sum[[1]][["Pr(>F)"]][[2]]
+# p.value3[j] <- model2.sum[[4]][1]
+# p.value4[j] <- model2.sum[[4]][2]
+p.value.anova
+#p.value4
+
+#=========================================================================================================#
+#=========================================================================================================#
+#=========================================================================================================#
+#=========================================================================================================#
+
+#=========================================================================================================#
+#*****************PHASE TWO: SIMULATING RAW CT VALUES FOR EXPERIMENT 1 AND THE CONTROL********************#
+#=========================================================================================================#
+
+#Extracting Raw Ct values for Experiment 1 and the Control
+ubx.exp1 <- beetle2[1:9,]
+ubx.cntrl <- beetle2[37:45,]
+ubx.exp1.cntrl <- rbind(ubx.exp1,ubx.cntrl)
+
+#Computing means and standard deviations for target and reference genes in Experiment 1 and Control
+ubx.exp1.mean <- mean(ubx.exp1.cntrl[1:3,7]) # Mean for UBX gene in Experiment 1 
+ubx.exp1.std <- mean(ubx.exp1.cntrl[1:3,8]) #Standard deviation for UBX gene in Experiment 1 
+
+s3e.exp1.mean <- mean(ubx.exp1.cntrl[4:6,7])# Mean for S3E gene in Experiment 1 
+s3e.exp1.std <- mean(ubx.exp1.cntrl[4:6,8])#Standard deviation for S3E gene in Experiment 1 
+
+l13a.exp1.mean <- mean(ubx.exp1.cntrl[7:9,7])# Mean for L13A gene in Experiment 1 
+l13a.exp1.std <- mean(ubx.exp1.cntrl[7:9,8])#Standard deviation for L13A gene in Experiment 1 
+
+ubx.cntrl.mean <- mean(ubx.exp1.cntrl[10:12,7])# Mean for UBX gene in the Control 
+ubx.cntrl.std <- mean(ubx.exp1.cntrl[10:12,8])#Standard deviation for UBX gene in the Control 
+
+s3e.cntrl.mean <- mean(ubx.exp1.cntrl[13:15,7])# Mean for S3E gene in the Control 
+s3e.cntrl.std <- mean(ubx.exp1.cntrl[13:15,8])#Standard deviation for S3E gene in the Control 
+
+l13a.cntrl.mean <- mean(ubx.exp1.cntrl[16:18,7])# Mean for L13A gene in the Control 
+l13a.cntrl.std <- mean(ubx.exp1.cntrl[16:18,8])#Standard deviation for L13A gene in the Control
+
+#Data re-organization
+Exp1.control.raw.data <- ubx.exp1.cntrl %>%
+#Creating columns of the above computed means and standard deviations
+  mutate(meanvals=c(rep(ubx.exp1.mean,3),rep(s3e.exp1.mean,3),rep(l13a.exp1.mean,3),
+                    rep(ubx.cntrl.mean,3),rep(s3e.cntrl.mean,3),rep(l13a.cntrl.mean,3)))%>%
+  mutate(stdvals=c(rep(ubx.exp1.std,3),rep(s3e.exp1.std,3),rep(l13a.exp1.std,3),
+                    rep(ubx.cntrl.std,3),rep(s3e.cntrl.std,3),rep(l13a.cntrl.std,3))) %>%
+#Converting data from wide to tall format
+  select(-techmeans,-techsds) %>%
+  gather("techreps","Ct.values",-gene,-treatments,-bioreps,-meanvals,-stdvals,techrep1,techrep2,techrep3) %>%
+  arrange(techreps)
+
+
+n1=100 #sample size
+#creating empty containers to store the simulated data
+sim2_results <- NULL
+sim2_all <- NULL
+for (i in 1:54) {
+    sim2_all <- rnorm(n1,mean=Exp1.control.raw.data[i,4],sd=Exp1.control.raw.data[i,5])
+    sim2_results <- c(sim2_results,sim2_all)
+}
+
+#Creating a dataframe for the simulated data of experiment 1 and the control
+sim2_data <- as.data.frame(sim2_results)
+colnames(sim2_data)=c("Sim.rawCtvals")
+
+ubx.contrl.sim.mean <- mean(c(sim2_data[901:1200,],sim2_data[2701:3000,],sim2_data[4501:4800,]))
+s3e.contrl.sim.mean <- mean(c(sim2_data[1201:1500,],sim2_data[3001:3300,],sim2_data[4801:5100,]))
+l13a.contrl.sim.mean <- mean(c(sim2_data[1501:1800,],sim2_data[3301:3600,],sim2_data[5101:5400,]))
+
+ubx.exp1.dct <- ubx.contrl.sim.mean-c(sim2_data[1:300,],sim2_data[1801:2100,],sim2_data[3601:3900,])
+s3e.exp1.dct <- s3e.contrl.sim.mean-c(sim2_data[301:600,],sim2_data[2101:2400,],sim2_data[3901:4200,])
+l13a.exp1.dct <- l13a.contrl.sim.mean-c(sim2_data[601:900,],sim2_data[2401:2700,],sim2_data[4201:4500,])
+
+Exp1.sim.dCts <- as.data.frame(c(ubx.exp1.dct,s3e.exp1.dct,l13a.exp1.dct))
+colnames(Exp1.sim.dCts)=c("dCt.vals")
+Exp1.sim.dCts <- Exp1.sim.dCts %>%
+  #Appending manually calculated PE values into the data
+  mutate(PE=c(rep(1.91,900),rep(1.87,900),rep(1.88,900))) %>%
+  #Calculating RQ values for each experiment
+  mutate(RQ.vals=PE^dCt.vals) %>%
+  mutate(gene=c(rep("UBX",900),rep("S13E",900),rep("L13A",900))) %>%
+  mutate(bioreps=as.factor(rep(c(rep(1,100),rep(2,100),rep(3,100)),9))) %>%
+  mutate(techreps=as.factor(rep(c(rep(1,300),rep(2,300),rep(3,300)),3))) 
+  
+
+#Geometric means for reference genes in experiment 1
+RQ.TRP11=geometric.mean(c(Exp1.sim.dCts[901:1200,3],Exp1.sim.dCts[1801:1900,3]))
+RQ.TRP12=geometric.mean(c(Exp1.sim.dCts[1001:1200,3],Exp1.sim.dCts[1801:2000,3]))
+RQ.TRP13=geometric.mean(c(Exp1.sim.dCts[1101:1200,3],Exp1.sim.dCts[1801:2101,3]))
+
+RQ.TRP21=geometric.mean(c(Exp1.sim.dCts[1201:1500,3],Exp1.sim.dCts[2101:2200,3]))
+RQ.TRP22=geometric.mean(c(Exp1.sim.dCts[1301:1500,3],Exp1.sim.dCts[2101:2300,3]))
+RQ.TRP23=geometric.mean(c(Exp1.sim.dCts[1401:1500,3],Exp1.sim.dCts[2101:2400,3]))
+
+RQ.TRP31=geometric.mean(c(Exp1.sim.dCts[1501:1800,3],Exp1.sim.dCts[2401:2500,3]))
+RQ.TRP32=geometric.mean(c(Exp1.sim.dCts[1601:1800,3],Exp1.sim.dCts[2401:2600,3]))
+RQ.TRP33=geometric.mean(c(Exp1.sim.dCts[1701:1800,3],Exp1.sim.dCts[2401:2700,3]))
+
+#REs for experiment 1 (UBX400.1000ng)
+Exp1.RE11=Exp1.sim.dCts[1:100,3]/RQ.TRP11
+Exp1.RE12=Exp1.sim.dCts[101:200,3]/RQ.TRP12
+Exp1.RE13=Exp1.sim.dCts[201:300,3]/RQ.TRP13
+Exp1.RE21=Exp1.sim.dCts[301:400,3]/RQ.TRP21
+Exp1.RE22=Exp1.sim.dCts[401:500,3]/RQ.TRP22
+Exp1.RE23=Exp1.sim.dCts[501:600,3]/RQ.TRP23
+Exp1.RE31=Exp1.sim.dCts[601:700,3]/RQ.TRP31
+Exp1.RE32=Exp1.sim.dCts[701:800,3]/RQ.TRP32
+Exp1.RE33=Exp1.sim.dCts[801:900,3]/RQ.TRP33
+REs <- c(Exp1.RE11,Exp1.RE12,Exp1.RE13,Exp1.RE21,Exp1.RE22,Exp1.RE23,Exp1.RE31,Exp1.RE32,Exp1.RE33)
+Exp1.REs.data <- as.data.frame(REs)
+
+#
+ubx.cntrl.dct <- ubx.contrl.sim.mean-c(sim2_data[901:1200,],sim2_data[2701:3000,],sim2_data[4501:4800,])
+s3e.cntrl.dct <- s3e.contrl.sim.mean-c(sim2_data[1201:1500,],sim2_data[3001:3300,],sim2_data[4801:5100,])
+l13a.cntrl1.dct <- l13a.contrl.sim.mean-c(sim2_data[1501:1800,],sim2_data[3301:3600,],sim2_data[5101:5400,])
+
+Cntrl.sim.dCts <- as.data.frame(c(ubx.cntrl.dct,s3e.cntrl.dct,l13a.cntrl1.dct))
+colnames(Cntrl.sim.dCts)=c("dCt.vals")
+Cntrl.sim.dCts <- Cntrl.sim.dCts %>%
+  #Appending manually calculated PE values into the data
+  mutate(PE=c(rep(1.91,900),rep(1.87,900),rep(1.88,900))) %>%
+  #Calculating RQ values for each experiment
+  mutate(RQ.vals=PE^dCt.vals) %>%
+  mutate(gene=c(rep("UBX",900),rep("S13E",900),rep("L13A",900))) %>%
+  mutate(bioreps=as.factor(rep(c(rep(1,100),rep(2,100),rep(3,100)),9))) %>%
+  mutate(techreps=as.factor(rep(c(rep(1,300),rep(2,300),rep(3,300)),3))) 
+  
+
+#Geometric means for reference genes in the Control
+RQ.TRP11=geometric.mean(c(Cntrl.sim.dCts[901:1200,3],Cntrl.sim.dCts[1801:1900,3]))
+RQ.TRP12=geometric.mean(c(Cntrl.sim.dCts[1001:1200,3],Cntrl.sim.dCts[1801:2000,3]))
+RQ.TRP13=geometric.mean(c(Cntrl.sim.dCts[1101:1200,3],Cntrl.sim.dCts[1801:2101,3]))
+
+RQ.TRP21=geometric.mean(c(Cntrl.sim.dCts[1201:1500,3],Cntrl.sim.dCts[2101:2200,3]))
+RQ.TRP22=geometric.mean(c(Cntrl.sim.dCts[1301:1500,3],Cntrl.sim.dCts[2101:2300,3]))
+RQ.TRP23=geometric.mean(c(Cntrl.sim.dCts[1401:1500,3],Cntrl.sim.dCts[2101:2400,3]))
+
+RQ.TRP31=geometric.mean(c(Cntrl.sim.dCts[1501:1800,3],Cntrl.sim.dCts[2401:2500,3]))
+RQ.TRP32=geometric.mean(c(Cntrl.sim.dCts[1601:1800,3],Cntrl.sim.dCts[2401:2600,3]))
+RQ.TRP33=geometric.mean(c(Cntrl.sim.dCts[1701:1800,3],Cntrl.sim.dCts[2401:2700,3]))
+
+#REs for experiment 1 (UBX400.1000ng)
+Cntrl.RE11=Cntrl.sim.dCts[1:100,3]/RQ.TRP11
+Cntrl.RE12=Cntrl.sim.dCts[101:200,3]/RQ.TRP12
+Cntrl.RE13=Cntrl.sim.dCts[201:300,3]/RQ.TRP13
+Cntrl.RE21=Cntrl.sim.dCts[301:400,3]/RQ.TRP21
+Cntrl.RE22=Cntrl.sim.dCts[401:500,3]/RQ.TRP22
+Cntrl.RE23=Cntrl.sim.dCts[501:600,3]/RQ.TRP23
+Cntrl.RE31=Cntrl.sim.dCts[601:700,3]/RQ.TRP31
+Cntrl.RE32=Cntrl.sim.dCts[701:800,3]/RQ.TRP32
+Cntrl.RE33=Cntrl.sim.dCts[801:900,3]/RQ.TRP33
+REs <- c(Cntrl.RE11,Cntrl.RE12,Cntrl.RE13,Cntrl.RE21,Cntrl.RE22,Cntrl.RE23,Cntrl.RE31,Cntrl.RE32,Cntrl.RE33)
+Cntrl.REs.data <- as.data.frame(REs)
+
+Exp1.Contrl.combined <- rbind(Exp1.REs.data,Cntrl.REs.data)
+Exp1.Contrl.complete <- Exp1.Contrl.combined %>%
+  mutate(Treatment=c(rep("Exp1",900),rep("Control",900))) %>%
+  mutate(bioreps=as.factor(rep(c(rep(1,100),rep(2,100),rep(3,100)),6))) %>%
+  mutate(techreps=as.factor(rep(c(rep(1,300),rep(2,300),rep(3,300)),2))) 
+
+#Performing analysis using mixed random effect model
+library(lme4)
+library(lmerTest)
+model3 = lmer(REs ~ Treatment + (1|bioreps),
+            data=Exp1.Contrl.complete,
+            REML=TRUE)
+model3.sum1 <- anova(model3)
+model3.sum2 <- rand(model3)
+p.value.random1[j] <- model3.sum1[[6]][1]
+p.value.random2[j] <- model3.sum2[[6]][2]
+p.value.random1
+p.value.random2
+
+
+# library(nlme)
+# library(car)
+# model = lmer(REs ~ Treatment, random=~1|bioreps,
+#             data=Exp1.Contrl.complete,
+#             method="REML")
+# model.sum <- Anova(model)
+# p.value.random[j] <- model.sum[[3]][1]
+# p.value.random[j] <- model.sum[[3]][2]
+# p.value.random
+# p.value.random
+}
+
+alpha_value <- 0.05 #Default level of significance
+geo_trts_power <- mean(p.value.geo < alpha_value)
+geo_trts_power
+
+arith_trts_power <- mean(p.value.arith < alpha_value)
+arith_trts_power
+
+anova.model.power <- mean(p.value.anova < alpha_value)
+anova.model.power
+
+rndm.effects.trts.power <- mean(p.value.random1 < alpha_value)
+rndm.effects.trts.power
+
+rndm.effects.bioreps.power <- mean(p.value.random2 < alpha_value)
+rndm.effects.bioreps.power
+
+
+
+
+#=========================================================================================================#
+#************************************EXPLORATORY DATA ANALYSIS********************************************#
+#=========================================================================================================#
+
+#Generating boxplots of REs for each biological replicate
+#New facet label names for Treatments variable
+trts.labs <- c("Control","Experiment 1")
+names(trts.labs) <- c("EYFP400.100ng1","UBX400.1000ng1")
+ggplot(Exp1.geo.data, aes(x = bioreps, y = RE.values, fill = bioreps)) +
+  geom_boxplot(fill = "light blue") + 
+  stat_boxplot(geom ="errorbar", width = 0.5) +
+  stat_summary(fun = mean, geom="point", shape=24, size=3.5, color="black") + 
+  labs(x="Biological Replicates", y="Relative Expressions", 
+       title="Boxplots of Relative Expressions for each biological replicate",
+       subtitle = "When Geometric Mean was used in the ddCt computation") +
+  theme(legend.position="none",plot.title = element_text(hjust = 0.5),
+                     plot.subtitle = element_text(hjust = 0.5)) +
+  facet_grid(Treatments~.,labeller = labeller(Treatments=trts.labs)) +
+  coord_flip()
+
+
+#Generating boxplots of REs for each biological replicate
+#New facet label names for Treatments variable
+trts.labs <- c("Control","Experiment 1")
+names(trts.labs) <- c("EYFP400.100ng2","UBX400.1000ng2")
+ggplot(Exp1.arith.data, aes(x = bioreps, y = RE.values, fill = bioreps)) +
+  geom_boxplot(fill = "light blue") + 
+  stat_boxplot(geom ="errorbar", width = 0.5) +
+  stat_summary(fun = mean, geom="point", shape=24, size=3.5, color="black") + 
+  labs(x="Biological Replicates", y="Relative Expressions", 
+       title="Boxplots of Relative Expressions for each biological replicate",
+       subtitle = "When Arithmetic Mean was used in the ddCt computation") +
+  theme(legend.position="none",plot.title = element_text(hjust = 0.5),
+                     plot.subtitle = element_text(hjust = 0.5)) +
+  facet_grid(Treatments~.,labeller = labeller(Treatments=trts.labs)) +
+  coord_flip()
+
+#New facet label names for Treatments variable
+trts1.labs <- c("Control","Experiment 1")
+names(trts1.labs) <- c("Control","Exp1")
+  ggplot(Exp1.Contrl.complete)+
+      geom_point(aes(x=bioreps,y=REs,color=techreps))+
+      labs(y="Relative Expression",x="Biological Reps",
+           title = "Visualizing the Relative Expression values",
+           subtitle = "For Biological and Technical replicates")+
+      theme(plot.title = element_text(hjust = 0.5),
+                     plot.subtitle = element_text(hjust = 0.5)) +
+      facet_grid(Treatment~.,labeller = labeller(Treatment=trts1.labs)) 
+  
+  
+#Generating boxplots of REs for each biological replicate
+#New facet label names for techreps variable
+techreps.labs <- c("TechRep1","TechRep2","TechRep3")
+names(techreps.labs) <- c("1","2","3")
+ggplot(Exp1.Contrl.complete, aes(x = bioreps, y = REs, fill = bioreps)) +
+  geom_boxplot(fill = "light blue") + 
+  stat_boxplot(geom ="errorbar", width = 0.5) +
+  stat_summary(fun = mean, geom="point", shape=24, size=3.5, color="black") + 
+  labs(x="Biological Replicates", y="Relative Expressions", 
+       title="Boxplots of Relative Expressions for each biological and technical replicates") +
+  theme(legend.position="none",plot.title = element_text(hjust = 0.5),
+                     plot.subtitle = element_text(hjust = 0.5)) +
+  facet_grid(Treatment + techreps~.,labeller = labeller(techreps=techreps.labs)) +
+  coord_flip()
+```
+
+ 
+ 
+ 
+ 
